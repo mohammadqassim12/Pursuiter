@@ -243,6 +243,37 @@ describe("accounts", () => {
   });
 });
 
+describe("databases from before companies had their own records", () => {
+  const reconnect = async () => {
+    const { client } = await connectDatabase({
+      uri: mongo.getUri(),
+      name: "test",
+    });
+    await client.close();
+  };
+
+  it("lowercases stored emails", async () => {
+    await signUp(applicant);
+    const users = connection.db.collection("users");
+    await users.updateOne(
+      { email: applicant.email },
+      { $set: { email: applicant.email.toUpperCase() } },
+    );
+    await reconnect();
+    const login = await request(app)
+      .post("/login")
+      .send({ email: applicant.email, password: PASSWORD });
+    assert.equal(login.status, 200);
+  });
+
+  it("closes companies that have jobs but no recruiter", async () => {
+    await connection.db.collection("jobs").insertOne({ company: "Tech Corp" });
+    await reconnect();
+    const response = await request(app).post("/signup").send(recruiter);
+    assert.equal(response.status, 400);
+  });
+});
+
 describe("Google sign-in", () => {
   const profile = {
     sub: "google-1",

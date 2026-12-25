@@ -5,8 +5,8 @@ import { schemas, validateBody, validateIdParam } from "../lib/validation.js";
 
 const BCRYPT_ROUNDS = 10;
 const ALREADY_EXISTS = "User already exists, please log in.";
-const USE_PASSWORD =
-  "This email has a password account. Please log in with your password.";
+const USE_ORIGINAL_LOGIN =
+  "This email already has an account. Please log in the way you signed up.";
 
 const toPublicUser = (user) => ({
   userId: user._id,
@@ -139,7 +139,7 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
         });
       }
       if (existing && existing.googleId !== google.sub) {
-        return res.status(409).json({ message: USE_PASSWORD });
+        return res.status(409).json({ message: USE_ORIGINAL_LOGIN });
       }
       if (existing) {
         startSession(res, existing._id);
@@ -173,7 +173,7 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
       const user = await findGoogleUser(google);
       if (!user) return res.status(404).json({ message: "User not found" });
       if (user.googleId !== google.sub) {
-        return res.status(409).json({ message: USE_PASSWORD });
+        return res.status(409).json({ message: USE_ORIGINAL_LOGIN });
       }
       startSession(res, user._id);
       res.json({ message: "Login successful", ...toPublicUser(user) });
