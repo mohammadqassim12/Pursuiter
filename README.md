@@ -38,7 +38,21 @@ npm --prefix backend start
 npm --prefix frontend run dev
 ```
 
-Set `MONGO_URI` and a long random `JWT_SECRET` in `backend/.env`. Google sign-in appears once `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` are both set. There is also a `docker-compose.yml` that runs the app and MongoDB together.
+Fill in `backend/.env` before you start:
+
+| Setting | Needed? | What it is |
+| --- | --- | --- |
+| `MONGO_URI` | Yes | MongoDB address |
+| `JWT_SECRET` | Yes | Long random string that signs the login cookie, for example from `openssl rand -hex 32` |
+| `GEMINI_API_KEY` | For AI feedback and new applications | [Gemini API key](https://aistudio.google.com/apikey) |
+| `GEMINI_MODEL` | No | Gemini model, `gemini-flash-latest` by default |
+| `GOOGLE_CLIENT_ID` | For Google sign-in | OAuth client ID. Set the same value as `VITE_GOOGLE_CLIENT_ID` in `frontend/.env` |
+| `CLIENT_ORIGIN` | No | Address of the frontend, `http://localhost:3000` by default |
+| `DB_NAME`, `PORT` | No | `pursuiter` and `4000` by default |
+
+`VITE_API_URL` in `frontend/.env` is the address of the API. Git ignores both `.env` files, so your keys stay on your machine.
+
+There is also a `docker-compose.yml` that runs the app and MongoDB together.
 
 ## How it works
 
