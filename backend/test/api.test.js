@@ -173,6 +173,66 @@ describe("accounts", () => {
     assert.equal(response.status, 400);
   });
 
+  it("keeps a company's code after its last recruiter leaves", async () => {
+    const { agent, id } = await signUp(recruiter);
+    await agent.delete(`/user/${id}`);
+    const response = await request(app)
+      .post("/signup")
+      .send({
+        ...recruiter,
+        email: "other@example.com",
+        companyAccessCode: "wrong",
+      });
+    assert.equal(response.status, 400);
+  });
+
+  it("gives a new company one code when two people sign up at once", async () => {
+    const statuses = await Promise.all(
+      ["one", "two"].map(async (code) => {
+        const response = await request(app)
+          .post("/signup")
+          .send({
+            ...recruiter,
+            email: `${code}@example.com`,
+            companyAccessCode: code,
+          });
+        return response.status;
+      }),
+    );
+    assert.deepEqual(statuses.sort(), [201, 400]);
+  });
+
+  it("limits guesses of a company's code when changing company", async () => {
+    await signUp(recruiter);
+    const limited = createApp({
+      db: connection.db,
+      jwtSecret: "test-secret",
+      signInAttempts: 3,
+    });
+    const agent = request.agent(limited);
+    await agent.post("/signup").send({
+      ...recruiter,
+      email: "outsider@example.com",
+      companyName: "Other Corp",
+    });
+    const statuses = [];
+    for (const code of ["1", "2", "3"]) {
+      const response = await agent
+        .put("/updateUser")
+        .send({ companyName: "Tech Corp", companyAccessCode: code });
+      statuses.push(response.status);
+    }
+    assert.deepEqual(statuses, [400, 400, 429]);
+  });
+
+  it("ignores letter case in emails", async () => {
+    await signUp({ ...applicant, email: "Alex@Example.com" });
+    const login = await request(app)
+      .post("/login")
+      .send({ email: "alex@example.COM", password: PASSWORD });
+    assert.equal(login.status, 200);
+  });
+
   it("lets users read and delete only their own account", async () => {
     const mine = await signUp(applicant);
     const other = await signUp({ ...applicant, email: "other@example.com" });
@@ -203,6 +263,16 @@ describe("Google sign-in", () => {
       .send({ idToken: "token" });
     assert.equal(login.status, 200);
     assert.equal(login.body.email, profile.email);
+  });
+
+  it("does not join a password account that used the same email", async () => {
+    await signUp({ ...applicant, email: profile.email });
+    google = profile;
+    const login = await request(app)
+      .post("/api/auth/google-login")
+      .send({ idToken: "token" });
+    assert.equal(login.status, 409);
+    assert.equal((await signUpWithGoogle("applicant")).status, 409);
   });
 
   it("refuses the other user type, unknown users and unverified emails", async () => {
@@ -279,7 +349,7 @@ describe("applications", () => {
     const { seeker, jobID } = await applyToNewJob();
     const again = await seeker.agent
       .post("/applications/add")
-      .send({ ...applicationInput, jobID });
+      .send({ ...applicationInput, jobID: jobID.toUpperCase() });
     assert.equal(again.status, 409);
 
     const { body } = await seeker.agent.get(`/applications/user/${seeker.id}`);
@@ -313,10 +383,7 @@ describe("applications", () => {
     const details = `/applications/details/${seeker.id}/${jobID}`;
     assert.equal((await seeker.agent.get(details)).body.status, "Accepted");
     assert.equal((await rival.agent.get(details)).status, 404);
-    assert.equal(
-      (await rival.agent.get(`/applications/${jobID}`)).status,
-      404,
-    );
+    assert.equal((await rival.agent.get(`/applications/${jobID}`)).status, 404);
   });
 });
 

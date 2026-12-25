@@ -8,10 +8,12 @@ const text = z.string().trim();
 const requiredText = text.min(1);
 const objectId = z
   .string()
-  .refine((value) => ObjectId.isValid(value), "Invalid ID");
+  .refine((value) => ObjectId.isValid(value), "Invalid ID")
+  .toLowerCase();
 const pdfDataUrl = z
   .string()
   .startsWith("data:application/pdf;base64,", "Expected a PDF file");
+const email = z.string().trim().toLowerCase().pipe(z.email());
 const userType = z.enum(["applicant", "recruiter"]);
 
 const profile = {
@@ -29,11 +31,14 @@ const criterionScore = z.object({
 });
 
 export const schemas = {
-  login: z.object({ email: requiredText, password: z.string() }),
+  login: z.object({
+    email: requiredText.toLowerCase(),
+    password: z.string(),
+  }),
   signup: z.object({
     ...profile,
     userType,
-    email: z.email().trim(),
+    email,
     fullName: requiredText,
     password: z
       .string()
@@ -54,7 +59,7 @@ export const schemas = {
   }),
   updateUser: z.object({
     ...profile,
-    newEmail: z.email().trim().optional(),
+    newEmail: email.optional(),
     createConfirm: z.boolean().optional(),
   }),
   job: z.object({

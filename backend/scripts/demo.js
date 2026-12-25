@@ -7,7 +7,12 @@ import { createApp } from "../app.js";
 import { connectDatabase } from "../lib/database.js";
 import { createGeminiGenerator } from "../lib/gemini.js";
 
-const { GEMINI_API_KEY, GEMINI_MODEL, CLIENT_ORIGIN, PORT = 4000 } = process.env;
+const {
+  GEMINI_API_KEY,
+  GEMINI_MODEL,
+  CLIENT_ORIGIN,
+  PORT = 4000,
+} = process.env;
 const DEMO_PASSWORD = "demo-password";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -108,8 +113,7 @@ const jobs = [
     dateCreated: dateFromToday(-3),
     hiddenKeywords: "react",
     coverLetterRequired: "None",
-    description:
-      "Rebuild our tracking pages so they load fast on slow phones.",
+    description: "Rebuild our tracking pages so they load fast on slow phones.",
     qualifications: "React, accessibility, CSS",
   },
   {
@@ -120,7 +124,8 @@ const jobs = [
     dateCreated: dateFromToday(-1),
     hiddenKeywords: "sql",
     coverLetterRequired: "Required",
-    description: "Turn delivery data into weekly reports for the operations team.",
+    description:
+      "Turn delivery data into weekly reports for the operations team.",
     qualifications: "SQL, spreadsheets, clear writing",
   },
 ];
@@ -141,6 +146,11 @@ async function seed(db) {
   const { insertedId: recruiterID } = await db
     .collection("users")
     .insertOne(recruiter);
+
+  await db.collection("companies").insertOne({
+    _id: recruiter.companyName,
+    accessCode: recruiter.companyAccessCode,
+  });
 
   const { insertedIds: jobIds } = await db.collection("jobs").insertMany(
     jobs.map((job) => ({

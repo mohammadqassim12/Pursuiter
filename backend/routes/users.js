@@ -1,9 +1,12 @@
 import bcrypt from "bcrypt";
 import { Router } from "express";
+import { createCompanies } from "../lib/companies.js";
 import { schemas, validateBody, validateIdParam } from "../lib/validation.js";
 
 const BCRYPT_ROUNDS = 10;
 const ALREADY_EXISTS = "User already exists, please log in.";
+const USE_PASSWORD =
+  "This email has a password account. Please log in with your password.";
 
 const toPublicUser = (user) => ({
   userId: user._id,
@@ -31,13 +34,17 @@ const withoutUndefined = (fields) =>
 export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
   const router = Router();
   const users = db.collection("users");
+  const companies = createCompanies(db);
   const { startSession, endSession, requireUser } = sessions;
   router.param("id", validateIdParam);
 
-  const canJoinCompany = async (companyName, companyAccessCode) => {
-    const colleague = await users.findOne({ companyName });
-    return !colleague || colleague.companyAccessCode === companyAccessCode;
-  };
+  const isChangingCompany = ({ user, body }) =>
+    user.userType === "recruiter" &&
+    Boolean(body.companyName) &&
+    body.companyName !== user.companyName;
+
+  const limitCompanyChanges = (req, res, next) =>
+    isChangingCompany(req) ? authLimiter(req, res, next) : next();
 
   const requireGoogle = (req, res, next) =>
     verifyGoogleToken
@@ -46,13 +53,13 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
 
   const readGoogleProfile = async (idToken) => {
     const payload = await verifyGoogleToken(idToken).catch(() => null);
-    return payload?.email_verified ? payload : null;
+    return payload?.email_verified
+      ? { ...payload, email: payload.email.toLowerCase() }
+      : null;
   };
 
-  const linkGoogleAccount = (user, googleId) =>
-    user.googleId
-      ? null
-      : users.updateOne({ _id: user._id }, { $set: { googleId } });
+  const findGoogleUser = async ({ sub, email }) =>
+    (await users.findOne({ googleId: sub })) ?? users.findOne({ email });
 
   router.post(
     "/signup",
@@ -72,7 +79,7 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
       }
       if (
         isRecruiter &&
-        !(await canJoinCompany(companyName, companyAccessCode))
+        !(await companies.join(companyName, companyAccessCode))
       ) {
         return res
           .status(400)
@@ -125,14 +132,16 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
         return res.status(401).json({ message: "Google sign-in failed" });
       }
 
-      const existing = await users.findOne({ email: google.email });
+      const existing = await findGoogleUser(google);
       if (existing && existing.userType !== userType) {
         return res.status(400).json({
           message: `This email is already associated with a different user type (${existing.userType}). Please use the login page.`,
         });
       }
+      if (existing && existing.googleId !== google.sub) {
+        return res.status(409).json({ message: USE_PASSWORD });
+      }
       if (existing) {
-        await linkGoogleAccount(existing, google.sub);
         startSession(res, existing._id);
         return res.json({ message: ALREADY_EXISTS, ...toPublicUser(existing) });
       }
@@ -161,12 +170,11 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
       if (!google) {
         return res.status(401).json({ message: "Google sign-in failed" });
       }
-      const user = await users.findOne({
-        $or: [{ googleId: google.sub }, { email: google.email }],
-      });
+      const user = await findGoogleUser(google);
       if (!user) return res.status(404).json({ message: "User not found" });
-
-      await linkGoogleAccount(user, google.sub);
+      if (user.googleId !== google.sub) {
+        return res.status(409).json({ message: USE_PASSWORD });
+      }
       startSession(res, user._id);
       res.json({ message: "Login successful", ...toPublicUser(user) });
     },
@@ -179,7 +187,7 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
     validateBody(schemas.accessCode),
     async (req, res) => {
       const { companyName, companyAccessCode } = req.body;
-      if (!(await canJoinCompany(companyName, companyAccessCode))) {
+      if (!(await companies.canJoin(companyName, companyAccessCode))) {
         return res
           .status(400)
           .json({ message: "Invalid access code for that company" });
@@ -199,14 +207,17 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
     "/updateUser",
     requireUser,
     validateBody(schemas.updateUser),
+    limitCompanyChanges,
     async (req, res) => {
-      const { newEmail, companyName, companyAccessCode, masterResume, ...rest } =
-        req.body;
+      const {
+        newEmail,
+        companyName,
+        companyAccessCode,
+        masterResume,
+        ...rest
+      } = req.body;
       const { user } = req;
-      const isChangingCompany =
-        user.userType === "recruiter" &&
-        companyName &&
-        companyName !== user.companyName;
+      const isMoving = isChangingCompany(req);
 
       if (newEmail && newEmail !== user.email) {
         if (await users.findOne({ email: newEmail })) {
@@ -216,10 +227,10 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
         }
       }
       if (
-        isChangingCompany &&
+        isMoving &&
         !(
           companyAccessCode &&
-          (await canJoinCompany(companyName, companyAccessCode))
+          (await companies.join(companyName, companyAccessCode))
         )
       ) {
         return res
@@ -231,7 +242,7 @@ export function userRoutes({ db, sessions, verifyGoogleToken, authLimiter }) {
         ...rest,
         email: newEmail,
         masterResume: masterResume ?? undefined,
-        ...(isChangingCompany && { companyName, companyAccessCode }),
+        ...(isMoving && { companyName, companyAccessCode }),
       });
       if (Object.keys(changes).length > 0) {
         await users.updateOne({ _id: user._id }, { $set: changes });

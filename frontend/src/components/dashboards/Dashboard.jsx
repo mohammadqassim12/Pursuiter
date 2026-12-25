@@ -1785,7 +1785,7 @@ const Dashboard = ({ role, fetchJobs, fetchFavoritedJobs }) => {
         }}
       >
         <div className="modal-header">
-          {submissionStatus === "Error submitting application." && (
+          {submissionStatus !== "Submitting application" && (
             <button
               className="modal-close-button"
               onClick={() => {
