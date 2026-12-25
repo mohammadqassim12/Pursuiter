@@ -1,161 +1,73 @@
 # Pursuiter
 
-> A two-sided AI job board that flips the signal-to-noise ratio: applicants get pre-application feedback, recruiters get fewer-but-better-qualified applications.
+A job board where applicants find out how well they fit before they apply, and recruiters see scored applications instead of a pile of resumes.
 
----
+![A recruiter looking at a scored applicant](doc/screenshots/applicants.png)
 
-## Overview
+## What it does
 
-Pursuiter is a job-application platform with a twist on both sides:
+**Applicants** keep a master resume on their account. Opening a job checks that resume against the recruiter's keywords and asks Gemini for feedback on it. If every keyword is there they can apply normally, otherwise they can only join the waitlist, and the page tells them what is missing.
 
-- **For applicants** — paste your résumé and a job listing, and a Gemini-powered analyzer grades fit, surfaces missing skills, and suggests phrasing tweaks *before* you submit.
-- **For recruiters** — set explicit minimum criteria (skills, years, education) and only see applications that meet the bar, with the AI's notes attached.
+**Recruiters** belong to a company, protected by an access code, and manage its postings together. Each applicant comes with a score out of 10, a short summary and their resume. Recruiters can filter by score or date and move people through review, interview and offer.
 
-The point: cut the wasted time on both sides. Applicants stop blasting unfit roles; recruiters stop sifting through unqualified resumes.
+![An applicant sees what is missing for a job](doc/screenshots/applicant.png)
 
----
+![A recruiter's postings](doc/screenshots/recruiter.png)
 
-## Why this exists
+## Try it
 
-Built end-to-end as a personal full-stack project to learn the MERN stack with strict architectural separation (MVC) and to integrate an LLM (Gemini) behind a swappable adapter rather than calling the SDK from controllers.
-
----
-
-## Stack
-
-| Layer | Choice |
-|-------|--------|
-| Frontend | React 18 |
-| Backend | Node.js + Express |
-| Database | MongoDB (via Mongoose) |
-| Auth | JWT |
-| AI | Google Gemini API (behind an adapter) |
-| Tests | Jest + Supertest |
-
----
-
-## Architecture
-
-Strict three-layer Model-View-Controller:
-
-- **Model** — Mongoose models in `/backend/models/` define the shape and validators. No business logic.
-- **View** — React components in `/frontend/src/components/` are presentation only. No data fetching or business logic.
-- **Controller** — Express controllers in `/backend/controllers/` hold all business logic. Each controller is responsible for one resource (Users, Jobs, Applications, AI).
-
-The Gemini integration sits behind a thin adapter (`/backend/ai/`) so the model provider can be swapped without touching controller code or the React app.
-
----
-
-## Key engineering decisions
-
-1. **MVC separation as a hard rule.** No business logic in React; no presentation logic in controllers. This made the test surface easy to define — every business rule has a controller test, not a UI test.
-
-2. **AI behind an adapter.** The Gemini call lives in one place. Want to A/B test against another model? Replace one file. The controller and the UI never know.
-
-3. **Recruiter-set criteria as filters, not blockers.** Applicants still see jobs they don't quite fit (so they can grow into them) — the AI just tells them so up front. Only *submission* requires meeting the bar.
-
-4. **JWT auth with httpOnly refresh tokens.** Standard separation; refresh tokens stored httpOnly to mitigate XSS exfiltration.
-
----
-
-## Setup
-
-### Prerequisites
-- Node.js 22+
-- MongoDB 7+
-- Google Gemini API key
-
-### Configure
-Create `.env` files in `/backend` and `/frontend`:
-
-```env
-# backend/.env
-MONGO_URI=mongodb://localhost:27017/pursuiter
-JWT_SECRET=YOUR_LONG_RANDOM_SECRET
-GEMINI_API_KEY=YOUR_KEY
-PORT=5000
-```
-
-```env
-# frontend/.env
-REACT_APP_API_URL=http://localhost:5000
-```
-
-### Run
+You need Node.js 22. The demo starts its own temporary MongoDB with sample data, so there is nothing else to install.
 
 ```bash
-# terminal 1: MongoDB (if not running as a service)
-mongod --dbpath=./data/db
-
-# terminal 2: backend
-cd backend
-npm install
-npm run dev
-
-# terminal 3: frontend
-cd frontend
-npm install
-npm start
+npm --prefix backend install
+npm --prefix backend run demo      # terminal 1
+npm --prefix frontend install
+npm --prefix frontend run dev      # terminal 2: http://localhost:3000
 ```
 
-App: http://localhost:3000
+Log in as `recruiter@example.com` or `amara@example.com` with the password `demo-password`.
 
-### Test
+AI feedback and sending new applications need a [Gemini API key](https://aistudio.google.com/apikey). Put it in `backend/.env` as `GEMINI_API_KEY` before you start the demo.
+
+## Run it with your own database
+
 ```bash
-cd backend
-npm test
+cp backend/.env.example backend/.env
+cp frontend/.env.example frontend/.env
+npm --prefix backend start
+npm --prefix frontend run dev
 ```
 
----
+Set `MONGO_URI` and a long random `JWT_SECRET` in `backend/.env`. Google sign-in appears once `GOOGLE_CLIENT_ID` and `VITE_GOOGLE_CLIENT_ID` are both set. There is also a `docker-compose.yml` that runs the app and MongoDB together.
 
-## Screenshots
-
-*Landing*
-![Landing](https://github.com/user-attachments/assets/c08e1bdb-8565-4079-b7dc-c4a48fe04f9c)
-
-*Applicant dashboard*
-![Applicant dashboard](https://github.com/user-attachments/assets/7c48bf33-c359-4f3b-9ca5-0e85f056887f)
-
-*Recruiter dashboard*
-![Recruiter dashboard](https://github.com/user-attachments/assets/594ae780-affd-4cbb-9844-d778db9a94c1)
-
-*Recruiter applicant view*
-![Recruiter applicant view](https://github.com/user-attachments/assets/415adc14-2915-41a9-9647-d529a92ac5a0)
-
----
-
-## Project structure
+## How it works
 
 ```
-Pursuiter/
-├── backend/
-│   ├── models/        # Mongoose schemas (no business logic)
-│   ├── controllers/   # Express controllers (all business logic)
-│   ├── routes/        # Route → controller wiring
-│   ├── ai/            # Gemini adapter
-│   ├── server.js      # App entry
-│   └── tests/         # Jest + Supertest
-├── frontend/
-│   └── src/
-│       ├── components/   # Presentation-only React
-│       └── api/          # Fetch wrappers
-└── README.md
+backend/app.js      builds the Express app
+backend/routes/     users, jobs, applications, favorites, AI
+backend/lib/        sessions, validation, MongoDB, Gemini, Google sign-in
+backend/scripts/    demo data
+frontend/src/       React app, built with Vite
+doc/                sprint plans, reviews and screenshots
 ```
 
----
+- Logging in sets a signed token in an `httpOnly` cookie, so page scripts cannot read it.
+- The API takes the user from that cookie, never from the request. Applicants reach only their own data, and recruiters only their company's jobs and applicants.
+- Request bodies are checked with zod before they reach MongoDB, and passwords are hashed with bcrypt.
+- PDF text is extracted in the browser with pdf.js and sent to Gemini through the API, which keeps the key on the server.
 
-## Contribution
+## Tests
 
-Branching strategy: `dev` is the integration branch; feature branches branch from `dev`, named by ticket number. PRs go to `dev`, require one peer review, and `dev` merges to `main` at sprint boundaries.
+```bash
+npm --prefix backend test
+```
 
-### Code style
+The API tests run against an in-memory MongoDB. They cover sign-in, permissions between users and companies, jobs, favorites, applications and AI errors.
 
-- React components live under `/frontend/src/components/<kebab-case>/` with a CamelCase JS + matching CSS file (e.g. `ApplicantDashboard.js` + `ApplicantDashboard.css`).
-- Express controllers live under `/backend/controllers/` with CamelCase filenames (e.g. `UserController.js`).
-- No business logic in React components; no presentation in controllers.
+## Limits
 
----
+The browser runs the keyword check and collects the AI score, so a determined applicant could find the keywords or send a made-up score. Moving both to the server is the next step before real use. Resumes are stored inside MongoDB documents, which works for a demo but not for large files.
 
-## License
+## Credits
 
-Personal portfolio project.
+Built for CSCC01, Introduction to Software Engineering, at the University of Toronto Scarborough in summer 2024 by Elena Manneh, Katherine Pravdin, [Mohammad Al-Qasem](https://github.com/mohammadqassim12) and Davit Iskandaryan. Mohammad later added the session-based permissions, the split backend, the demo and the move to Vite.

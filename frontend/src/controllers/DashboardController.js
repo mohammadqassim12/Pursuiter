@@ -1,12 +1,10 @@
-import axios from "axios";
-
-const API_URL = "http://localhost:4000";
+import api from "../api";
 
 const DashboardController = {
   // Fetch all jobs
   fetchJobs: async () => {
     try {
-      const response = await axios.get(`${API_URL}/jobs`);
+      const response = await api.get("/jobs");
       return response.data;
     } catch (error) {
       console.error("Error fetching jobs:", error);
@@ -17,7 +15,7 @@ const DashboardController = {
   // Fetch favorited jobs
   fetchFavoritedJobs: async (userId) => {
     try {
-      const response = await axios.get(`${API_URL}/favorites/${userId}`);
+      const response = await api.get(`/favorites/${userId}`);
       return response.data;
     } catch (error) {
       console.error("Error fetching favorited jobs:", error);
@@ -28,7 +26,7 @@ const DashboardController = {
   // Add job to favorites
   addFavoriteJob: async (userId, jobId) => {
     try {
-      const response = await axios.post(`${API_URL}/favorites/add`, {
+      const response = await api.post("/favorites/add", {
         userId,
         jobId,
       });
@@ -42,7 +40,7 @@ const DashboardController = {
   // Remove job from favorites
   removeFavoriteJob: async (userId, jobId) => {
     try {
-      const response = await axios.post(`${API_URL}/favorites/remove`, {
+      const response = await api.post("/favorites/remove", {
         userId,
         jobId,
       });
@@ -56,8 +54,8 @@ const DashboardController = {
   // Apply for a job
   applyForJob: async (application) => {
     try {
-      const response = await axios.post(
-        `${API_URL}/applications/add`,
+      const response = await api.post(
+        "/applications/add",
         application,
       );
       return response.data;
@@ -70,7 +68,7 @@ const DashboardController = {
   // Post a new job
   postJob: async (job) => {
     try {
-      const response = await axios.post(`${API_URL}/jobs/add`, job);
+      const response = await api.post("/jobs/add", job);
       return response.data;
     } catch (error) {
       console.error("Error posting job:", error);
@@ -81,7 +79,7 @@ const DashboardController = {
   // Edit a job
   editJob: async (jobId, job) => {
     try {
-      const response = await axios.put(`${API_URL}/jobs/${jobId}`, job);
+      const response = await api.put(`/jobs/${jobId}`, job);
       return response.data;
     } catch (error) {
       console.error("Error editing job:", error);
@@ -92,7 +90,7 @@ const DashboardController = {
   // Delete a job
   deleteJob: async (jobId) => {
     try {
-      const response = await axios.delete(`${API_URL}/jobs/${jobId}`);
+      const response = await api.delete(`/jobs/${jobId}`);
       return response.data;
     } catch (error) {
       console.error("Error deleting job:", error);
@@ -103,7 +101,7 @@ const DashboardController = {
   // Fetch applicants for a job
   fetchApplicants: async (jobId) => {
     try {
-      const response = await axios.get(`${API_URL}/applications/${jobId}`);
+      const response = await api.get(`/applications/${jobId}`);
       return response.data;
     } catch (error) {
       console.error("Error fetching applicants:", error);
@@ -113,8 +111,8 @@ const DashboardController = {
   // Fetch user applications
   fetchUserApplications: async (userId) => {
     try {
-      const response = await axios.get(
-        `${API_URL}/applications/user/${userId}`,
+      const response = await api.get(
+        `/applications/user/${userId}`,
       );
       return response.data;
     } catch (error) {
@@ -126,7 +124,7 @@ const DashboardController = {
   // Fetch job details
   fetchJobDetails: async (jobId) => {
     try {
-      const response = await axios.get(`${API_URL}/jobs/${jobId}`);
+      const response = await api.get(`/jobs/${jobId}`);
       return response.data;
     } catch (error) {
       console.error("Error fetching job details:", error);
@@ -137,7 +135,7 @@ const DashboardController = {
   // Make Gemini API request
   fetchGeminiResponse: async (Prompt) => {
     try {
-      const response = await axios.post(`${API_URL}/generateResponse`, {
+      const response = await api.post("/generateResponse", {
         prompt: Prompt,
       });
       return response.data;
@@ -150,8 +148,8 @@ const DashboardController = {
   // Fetch application details
   fetchApplicationDetails: async (applicantId, jobId) => {
     try {
-      const response = await axios.get(
-        `${API_URL}/applications/details/${applicantId}/${jobId}`,
+      const response = await api.get(
+        `/applications/details/${applicantId}/${jobId}`,
       );
       return response.data;
     } catch (error) {
@@ -163,8 +161,8 @@ const DashboardController = {
   // Update application status
   updateApplicationStatus: async (applicantID, jobID, status) => {
     try {
-      const response = await axios.put(
-        `${API_URL}/applications/${applicantID}/${jobID}/status`,
+      const response = await api.put(
+        `/applications/${applicantID}/${jobID}/status`,
         { status },
       );
       return response.data;
